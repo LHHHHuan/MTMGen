@@ -77,7 +77,6 @@ Please first create and activate the project environment, and then install the r
 
 Example:
 
-```bash
 conda create -n mtmgen python=3.10 -y
 conda activate mtmgen
 pip install -r requirements.txt
@@ -90,7 +89,6 @@ pip install -r requirements.txt
 
 这里我按你说的核心流程来写：`train.py -> sample.py -> evaluation.py`，以及多任务时运行 `.sh`。
 
-```markdown
 ## Running the Code
 
 The main workflow of this project consists of three stages:
@@ -103,7 +101,6 @@ The main workflow of this project consists of three stages:
 
 Run the training script:
 
-```bash
 python train.py
 
 
@@ -114,7 +111,6 @@ python train.py
 
 你说这部分暂时空着，那我建议别完全留白，不然 README 视觉上会有点断。可以先放一个占位标题：
 
-```markdown
 ## Code Structure
 
 [To be added]
