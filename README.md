@@ -27,16 +27,12 @@ We further process the public dataset to construct the training data used in thi
 ### Data processing
 
 Starting from the original CrossDocked2020 release, our preprocessing pipeline mainly includes the following steps:
-
 1. **Grouping by docking protocol and ligand name**  
    The raw data are reorganized according to docking scheme and ligand identity.
-
 2. **Pocket processing and extraction**  
    For each protein–ligand complex, the receptor structure is processed and the corresponding binding pocket region is extracted.
-
 3. **Processed dataset construction**  
    The processed pocket structures and ligand information are reorganized into the format required by our training pipeline.
-
 4. **Dataset split before training**  
    Before training, the processed data are further split according to sample names.
 
@@ -45,9 +41,6 @@ Starting from the original CrossDocked2020 release, our preprocessing pipeline m
 The processed dataset used in this project will be released separately.
 
 - Processed dataset download link:  
-  `[To be added]`
-
-- Additional intermediate files / processed results:  
   `[To be added]`
 
 ### Preprocessing scripts
@@ -67,7 +60,7 @@ The scripts used for each preprocessing step will also be provided here.
 
 The trained model checkpoints will also be released separately.
 
-- Pretrained model / checkpoint download link:  
+- Pretrained model download link:  
   `[To be added]`
 
 
@@ -87,15 +80,7 @@ pip install -r requirements.txt
 
 ## 3. Running the Code
 
-这里我按你说的核心流程来写：`train.py -> sample.py -> evaluation.py`，以及多任务时运行 `.sh`。
-
 ## Running the Code
-
-The main workflow of this project consists of three stages:
-
-1. **Training**
-2. **Sampling**
-3. **Evaluation**
 
 ### Training
 
@@ -108,8 +93,6 @@ python train.py
 ---
 
 ## 4. Code Structure
-
-你说这部分暂时空着，那我建议别完全留白，不然 README 视觉上会有点断。可以先放一个占位标题：
 
 ## Code Structure
 
