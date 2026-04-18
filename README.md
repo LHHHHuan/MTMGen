@@ -127,7 +127,7 @@ Run the evaluation script:
 python evaluate.py ...
 ```
 
-### Batch execution
+### Batch
 
 If sampling or evaluation is organized into multiple jobs, please run the corresponding shell scripts instead:
 
