@@ -70,9 +70,10 @@ We provide a conda environment file for reproducing the runtime environment of t
 
 ### Option 1: Create the environment from `environment.yaml`
 
-```bash
+```markdown
 mamba env create -f environment.yaml
 conda activate mtgen
+```
 
 
 
