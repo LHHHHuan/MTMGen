@@ -66,13 +66,13 @@ The trained model checkpoints will also be released separately.
 
 ## Environment Setup
 
-Please first create and activate the project environment, and then install the required packages.
+We provide a conda environment file for reproducing the runtime environment of this project.
 
-Example:
+### Option 1: Create the environment from `environment.yaml`
 
-conda create -n mtmgen python=3.10 -y
-conda activate mtmgen
-pip install -r requirements.txt
+```bash
+mamba env create -f environment.yaml
+conda activate mtgen
 
 
 
