@@ -66,15 +66,37 @@ The trained model checkpoints will also be released separately.
 
 ## Environment Setup
 
-We provide a conda environment file for reproducing the runtime environment of this project.
+You may create the environment manually:
 
-### Option 1: Create the environment from `environment.yaml`
-
-```markdown
-mamba env create -f environment.yaml
+```bash
+mamba create -n mtgen python=3.8.13 -y
 conda activate mtgen
 ```
 
+Then install the main dependencies:
+
+```bash
+mamba install pytorch=1.10.1 torchvision=0.11.2 torchaudio=0.10.1 cudatoolkit=11.3.1 -c pytorch -y
+mamba install pyg=2.0.4 pytorch-scatter=2.0.9 pytorch-sparse=0.6.13 pytorch-cluster=1.6.0 pytorch-spline-conv=1.2.1 -c pyg -y
+mamba install rdkit=2022.03.2 biopython=1.79 numpy=1.22.3 pandas=1.4.2 scipy=1.8.0 pyyaml=5.4.1 tqdm=4.64.0 scikit-learn=1.1.0 networkx=2.8 -c conda-forge -y
+```
+
+If needed, you can additionally install the remaining Python packages with:
+
+```bash
+pip install easydict yacs tensorboard lmdb python-lmdb
+```
+
+### Important note
+
+Some paths in the current project are written as **absolute paths**.  
+Before running the code, please manually modify the corresponding paths in the configuration files.
+
+In most cases, you only need to update the `.yaml` files under `config/` or `configs/` to match your local environment.
+
+### Additional note for evaluation
+
+For docking-based evaluation in the later stage, please make sure that **AutoDock Vina** is installed separately.
 
 
 ---
