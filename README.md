@@ -41,27 +41,27 @@ Starting from the original CrossDocked2020 release, our preprocessing pipeline m
 The processed dataset used in this project will be released separately.
 
 - Processed dataset download link:  
-  `[To be added]`
+  `[https://drive.google.com/drive/folders/1KqrAK0wXpHbrlnxjUPrBYkBrHfu3q2Tk?usp=drive_link]`
 
 ### Preprocessing scripts
 
 The scripts used for each preprocessing step will also be provided here.
 
 - Grouping script:  
-  `[To be added]`
+  `[To be added later]`
 
 - Pocket extraction / processing script:  
-  `[To be added]`
+  `[others/pocket10.py]`
 
 - Dataset split script:  
-  `[To be added]`
+  `[others/split.py]`
 
 ### Model checkpoints
 
 The trained model checkpoints will also be released separately.
 
 - Pretrained model download link:  
-  `[To be added]`
+  `[https://drive.google.com/drive/folders/1KqrAK0wXpHbrlnxjUPrBYkBrHfu3q2Tk?usp=drive_link]`
 
 
 ## Environment Setup
