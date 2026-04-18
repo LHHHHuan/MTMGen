@@ -1,4 +1,4 @@
-name: p2m
+name: mtgen
 channels:
   - pytorch
   - pyg
