@@ -1,0 +1,17 @@
+model:
+    checkpoint: ./ckpt/best.pt
+
+sample:
+  seed: 2025
+  len_ratio: 0.15
+  min_heavy: 12
+  max_heavy: 80
+  num_samples: 10
+  beam_size: 300
+  max_steps: 100
+  threshold:
+    focal_threshold: 0.5
+    pos_threshold: 0.25
+    element_threshold: 0.3
+    hasatom_threshold: 0.5
+    bond_threshold: 0.4

@@ -1,0 +1,25 @@
+data:
+  data_name: 'test'
+  dataset:  # test dataset
+    name: pl
+    path: /mnt/inspurfs/home/lh2411041009/work/data
+    split: /mnt/inspurfs/home/lh2411041009/work/mtgen/data/split_by_name.pt
+    csv_file: /mnt/inspurfs/home/lh2411041009/work/mtgen/data/data.filtered.csv
+
+model:
+    checkpoint: ./ckpt/best.pt
+
+sample:
+  seed: 2025
+  mask_init: True
+  min_heavy: 10
+  max_heavy: 50
+  num_samples: 10
+  beam_size: 300
+  max_steps: 60
+  threshold:
+    focal_threshold: 0.4
+    pos_threshold: 0.25
+    element_threshold: 0.3
+    hasatom_threshold: 0.4
+    bond_threshold: 0.3
