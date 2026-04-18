@@ -101,15 +101,40 @@ For docking-based evaluation in the later stage, please make sure that **AutoDoc
 
 ---
 
-## 3. Running the Code
-
 ## Running the Code
 
 ### Training
 
 Run the training script:
 
+```bash
 python train.py
+```
+
+### Sampling
+
+Run the sampling script:
+
+```bash
+python sample.py
+```
+
+### Evaluation
+
+Run the evaluation script:
+
+```bash
+python evaluation.py
+```
+
+### Batch execution
+
+If sampling or evaluation is organized into multiple jobs, please run the corresponding shell scripts instead:
+
+```bash
+bash xxx.sh
+```
+
 
 
 
