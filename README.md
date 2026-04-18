@@ -7,7 +7,7 @@ Contrastive Learning and Conformation Fusion for Enhancing Cross-Docking General
 This repository provides the source code, example data, and evaluation scripts for our paper:
 
 > **[Pocket Contrastive Learning and Conformation Fusion for Enhancing Cross-Docking Generalization in Multi-Target Structure-Conditioned 3D Molecular Generation]**  
-> Huan Liua, Yijie Dingb,*, Xiaoyi Guoc,*, Hongjie Wua,  
+> [Huan Liua, Yijie Dingb,*, Xiaoyi Guoc,*, Hongjie Wua,*]  
 > [Journal]
 
 Our method is designed for **structure-conditioned 3D molecular generation** under receptor conformational variation, with a focus on **multi-target drug design**.  
