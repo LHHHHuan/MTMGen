@@ -116,7 +116,7 @@ python train.py
 Run the sampling script:
 
 ```bash
-python sample.py
+python sample.py ...
 ```
 
 ### Evaluation
@@ -124,7 +124,7 @@ python sample.py
 Run the evaluation script:
 
 ```bash
-python evaluation.py
+python evaluate.py ...
 ```
 
 ### Batch execution
@@ -132,7 +132,8 @@ python evaluation.py
 If sampling or evaluation is organized into multiple jobs, please run the corresponding shell scripts instead:
 
 ```bash
-bash xxx.sh
+bash batch_sample.sh
+bash batch_eval.sh
 ```
 
 
