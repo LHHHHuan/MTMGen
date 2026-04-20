@@ -141,11 +141,38 @@ bash batch_eval.sh
 
 ---
 
-## 4. Code Structure
-
 ## Code Structure
 
-[To be added]
+```text
+MTMGen/
+├── README.md
+├── train.py
+├── sample_for_pdb.py
+├── sample_for_testpdb.py
+├── eval_testoutputs.py
+├── batch_sample.sh
+├── environment.yaml
+├── configs/
+│   ├── train.yaml
+│   ├── sample.yaml
+│   └── ...
+├── evaluation/
+│   ├── evaluate.py
+│   ├── docking.py
+│   └── ...
+├── models/
+│   ├── maskfill.py
+│   ├── common.py
+│   └── ...
+├── utils/
+│   ├── data.py
+│   ├── protein_ligand.py
+│   └── ...
+├── others/
+│   ├── pocket10.py
+│   ├── split.py
+│   └── ...
+└── ...
 
 
 ## Citation
