@@ -48,7 +48,7 @@ The processed dataset used in this project will be released separately.
 The scripts used for each preprocessing step will also be provided here.
 
 - Grouping script:  
-  `[To be added later]`
+  `[others/classification.py]`
 
 - Pocket extraction / processing script:  
   `[others/pocket10.py]`
