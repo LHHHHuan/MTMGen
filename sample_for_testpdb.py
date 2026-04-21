@@ -1,24 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-mtgen: batch sampling on test CSV (single-file, Python3.8)
-- CSV: uses pocket_pdb first
-- auto pocket center/bbox from pocket_pdb
-- output: <outroot>/{DUD-E}/{entry_id}
-- Length control:
-    For each row, read reference ligand (ref_ligand / actives_sdf_gz / actives_mol2_gz)
-    compute ref_heavy, then set:
-      min_heavy = ref_heavy - delta
-      max_heavy = ref_heavy + delta
-    where delta = round(ref_heavy * len_ratio), capped to [2, 10]
-    Generated molecules outside [min_heavy, max_heavy] are PURE DROPPED (no failed, no count).
-
-【按你的要求的改动】
-1) 只跑 DUD-E：仅处理 entry_id 非空的行
-2) 不再生成 samples_数字.pt
-3) 不生成多余的：只保留 samples_init.pt 与 samples_all.pt
-4) --csv 不再必填：允许直接 python sample_for_testpdb.py
-"""
-
 import os
 import csv
 import shutil
