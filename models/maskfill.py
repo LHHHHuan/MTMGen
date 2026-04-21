@@ -13,6 +13,10 @@ from utils.misc import unique
 
 
 class MaskFillModelVN(Module):
+    """
+    Main mask-fill model with vector-neuron representations.
+    Supports optional pocket-conditioned feature fusion.
+    """
 
     def __init__(self, config, num_classes, num_bond_types, protein_atom_feature_dim, ligand_atom_feature_dim):
         super().__init__()
@@ -52,22 +56,24 @@ class MaskFillModelVN(Module):
         self.smooth_cross_entropy = SmoothCrossEntropyLoss(reduction='mean', smoothing=0.1)
         self.bceloss_with_logits = nn.BCEWithLogitsLoss()
 
-        # =========================
-        # Pocket condition / feature fusion support
-        # =========================
-        # train.py 会用这个字段判断是否能传 pocket_cond
+        # Flag indicating whether this model supports pocket-conditioned fusion.
         self.supports_pocket_cond = True
 
         fusion_cfg = getattr(config, "fusion", None)
         self.fusion_strength_default = float(getattr(fusion_cfg, "strength", 1.0)) if fusion_cfg is not None else 1.0
         hidden = int(getattr(fusion_cfg, "hidden", 256)) if fusion_cfg is not None else 256
 
-        # pocket embedding dim = in_sca + in_vec（vec 用 norm 压成标量通道）
+        # Pocket embedding dimension is scalar channels plus vector channels
+        # after reducing vector features to norms.
         self.pocket_emb_dim = self._in_sca + self._in_vec
-        # 输出：对 scalar 做 (scale, shift)；对 vec 做 scale
+
+        # Output layout:
+        # - scalar scale
+        # - scalar shift
+        # - optional vector scale
         out_dim = 2 * self._in_sca + (self._in_vec if self._in_vec > 0 else 0)
 
-        # 注意：即使你不启用 fusion，这些参数也不会参与前向（因为 pocket_cond=None）
+        # These parameters are only used when pocket_cond is provided.
         self.fusion_mlp = nn.Sequential(
             nn.Linear(self.pocket_emb_dim, hidden),
             nn.SiLU(),
@@ -75,19 +81,25 @@ class MaskFillModelVN(Module):
         )
 
     # =========================
-    # Contrastive / Embedding utils
+    # Contrastive / embedding utilities
     # =========================
     def _node_attr_to_tensor(self, node_attr):
         """
-        node_attr 可能是 (sca, vec) 或 dict/对象，这里尽量兼容。
-        目标：输出 [N, D] 的纯 tensor，便于做相似度/池化。
+        Convert node attributes into a pure tensor of shape [N, D].
+
+        Supported formats:
+        - (scalar, vector)
+        - dict with keys such as 'sca' and 'vec'
+        - object with attributes .sca and .vec
+        - already a tensor
+
+        Vector features are reduced to norms before concatenation.
         """
         if isinstance(node_attr, (tuple, list)) and len(node_attr) == 2:
             h_sca, h_vec = node_attr
             if h_vec is not None and torch.is_tensor(h_vec) and h_vec.dim() >= 2:
-                # 期望 vec: [N, H, 3]
                 if h_vec.size(-1) == 3:
-                    h_vec_n = torch.linalg.norm(h_vec, dim=-1)  # [N, H]
+                    h_vec_n = torch.linalg.norm(h_vec, dim=-1)
                 elif h_vec.size(-2) == 3:
                     h_vec_n = torch.linalg.norm(h_vec, dim=-2)
                 else:
@@ -131,6 +143,9 @@ class MaskFillModelVN(Module):
         raise TypeError(f"Unsupported node_attr type: {type(node_attr)}")
 
     def _scatter_mean(self, x, index, dim_size: int):
+        """
+        Compute mean pooling with explicit index_add for compatibility.
+        """
         index = index.long()
         out = x.new_zeros((dim_size, x.size(-1)))
         out.index_add_(0, index, x)
@@ -141,9 +156,21 @@ class MaskFillModelVN(Module):
 
     def _apply_pocket_condition(self, h_compose, compose_batch_index, pocket_cond, cond_strength=None):
         """
-        将 pocket_cond (每图一个向量) 融合进 h_compose。
-        - pocket_cond: [B, D] 或 [D]，D 必须等于 in_sca + in_vec
-        - compose_batch_index: 长度必须等于 compose 节点数；不对则兜底成全 0
+        Fuse a per-graph pocket condition vector into compose features.
+
+        Args:
+            h_compose:
+                Compose node features in (scalar, vector) form.
+            compose_batch_index:
+                Batch index for compose nodes. If invalid, defaults to all zeros.
+            pocket_cond:
+                Pocket condition tensor with shape [B, D] or [D].
+                D must match in_sca + in_vec.
+            cond_strength:
+                Fusion strength. If None, use the default configured strength.
+
+        Returns:
+            Conditioned compose features in (scalar, vector) form.
         """
         if pocket_cond is None:
             return h_compose
@@ -154,7 +181,6 @@ class MaskFillModelVN(Module):
         if cond_strength == 0.0:
             return h_compose
 
-        # h_compose: (sca, vec)
         if isinstance(h_compose, (tuple, list)) and len(h_compose) == 2:
             h_sca, h_vec = h_compose
         elif hasattr(h_compose, "sca") and hasattr(h_compose, "vec"):
@@ -178,11 +204,11 @@ class MaskFillModelVN(Module):
         if pocket_cond.size(0) == 1 and B > 1:
             pocket_cond = pocket_cond.repeat(B, 1)
 
+        # Skip conditioning if the input dimension does not match.
         if pocket_cond.size(-1) != self.pocket_emb_dim:
-            # 维度不匹配就跳过，避免训练炸
             return (h_sca, h_vec)
 
-        g = self.fusion_mlp(pocket_cond)  # [B, 2*in_sca + in_vec]
+        g = self.fusion_mlp(pocket_cond)
         in_sca = self._in_sca
         scale_s = torch.tanh(g[:, :in_sca])
         shift_s = g[:, in_sca:2 * in_sca]
@@ -190,7 +216,7 @@ class MaskFillModelVN(Module):
         h_sca = h_sca * (1.0 + cond_strength * scale_s[compose_batch_index]) + cond_strength * shift_s[compose_batch_index]
 
         if (h_vec is not None) and torch.is_tensor(h_vec) and (self._in_vec > 0) and (g.size(-1) > 2 * in_sca):
-            s_vec = torch.tanh(g[:, 2 * in_sca:])  # [B, in_vec]
+            s_vec = torch.tanh(g[:, 2 * in_sca:])
             h_vec = h_vec * (1.0 + cond_strength * s_vec[compose_batch_index].unsqueeze(-1))
 
         return (h_sca, h_vec)
@@ -208,7 +234,10 @@ class MaskFillModelVN(Module):
         pool="mean",
     ):
         """
-        返回每个图一个 pocket embedding: [B, D]，D=in_sca+in_vec（vec 用 norm 压成标量通道）
+        Compute one pocket embedding per graph.
+
+        The returned embedding has shape [B, D], where
+        D = in_sca + in_vec, with vector channels converted to norms.
         """
         device = compose_pos.device
         if idx_ligand is None:
@@ -232,8 +261,9 @@ class MaskFillModelVN(Module):
             edge_feature=compose_knn_edge_feature,
         )
 
-        h_node = self._node_attr_to_tensor(h_compose)  # [N, D]
+        h_node = self._node_attr_to_tensor(h_compose)
 
+        # Pool only protein nodes if protein indices are provided.
         if idx_protein.numel() == 0:
             mask = torch.ones((h_node.size(0),), dtype=torch.bool, device=device)
         else:
@@ -266,6 +296,9 @@ class MaskFillModelVN(Module):
         compose_batch_index=None,
         cond_strength=None,
     ):
+        """
+        Initial sampling step when there is no ligand context yet.
+        """
         idx_ligand = torch.empty(0).to(idx_protein)
         focal_resutls = self.sample_focal(
             compose_feature, compose_pos, idx_ligand, idx_protein,
@@ -312,6 +345,9 @@ class MaskFillModelVN(Module):
         compose_batch_index=None,
         cond_strength=None,
     ):
+        """
+        Sampling step with an existing ligand context.
+        """
         focal_resutls = self.sample_focal(
             compose_feature, compose_pos, idx_ligand, idx_protein,
             compose_knn_edge_index, compose_knn_edge_feature,
@@ -358,6 +394,9 @@ class MaskFillModelVN(Module):
         compose_batch_index=None,
         cond_strength=None,
     ):
+        """
+        Predict focal/frontier nodes for the next atom placement.
+        """
         h_compose = embed_compose(
             compose_feature, compose_pos, idx_ligand, idx_protein,
             self.ligand_atom_emb, self.protein_atom_emb, self.emb_dim
@@ -369,7 +408,7 @@ class MaskFillModelVN(Module):
             edge_feature=compose_knn_edge_feature,
         )
 
-        # 可选融合（crossdock <- redock）
+        # Optional crossdock <- redock fusion.
         h_compose = self._apply_pocket_condition(h_compose, compose_batch_index, pocket_cond, cond_strength)
 
         if len(idx_ligand) == 0:
@@ -403,6 +442,9 @@ class MaskFillModelVN(Module):
             return (has_frontier, h_compose)
 
     def sample_position(self, h_compose, compose_pos, idx_focal_in_compose, n_samples=-1):
+        """
+        Predict candidate positions from focal nodes using the MDN position head.
+        """
         n_focals = len(idx_focal_in_compose)
         relative_pos_mu, abs_pos_mu, pos_sigma, pos_pi = self.pos_predictor(
             h_compose,
@@ -426,7 +468,7 @@ class MaskFillModelVN(Module):
             )
             return (pos_generated, pdf_pos, idx_parent, abs_pos_mu, pos_sigma, pos_pi)
 
-        # 维持原逻辑：未实现 n_samples>0 分支
+        # Keep the original behavior: the n_samples > 0 branch is not implemented.
         return (None, None, None, abs_pos_mu, pos_sigma, pos_pi)
 
     def sample_element_and_bond(
@@ -439,6 +481,9 @@ class MaskFillModelVN(Module):
         ligand_bond_type,
         n_samples
     ):
+        """
+        Predict atom types and bond types for generated positions.
+        """
         device = pos_generated.device
         n_query = len(pos_generated)
         n_context = len(idx_ligand)
@@ -494,6 +539,9 @@ class MaskFillModelVN(Module):
         return (element_pred, element_prob, has_atom_prob, idx_parent, bond_index, bond_type, bond_prob)
 
     def sample_init_element(self, pos_generated, h_compose, compose_pos, n_samples):
+        """
+        Predict atom types for the initial sampling stage.
+        """
         device = pos_generated.device
         n_query = len(pos_generated)
         query_compose_knn_edge_index = knn(x=compose_pos, y=pos_generated, k=self.config.field.knn, num_workers=16)
@@ -540,11 +588,14 @@ class MaskFillModelVN(Module):
         idx_protein_all_mask, y_protein_frontier,
         compose_knn_edge_index, compose_knn_edge_feature,
         real_compose_knn_edge_index, fake_compose_knn_edge_index,
-        # ---- optional fusion (aligned with train.py) ----
         pocket_cond=None,
         compose_batch_index=None,
         cond_strength=None,
     ):
+        """
+        Compute the full training loss, including frontier, position,
+        class, edge, energy, and protein-surface terms.
+        """
         h_compose = embed_compose(
             compose_feature, compose_pos, idx_ligand, idx_protein,
             self.ligand_atom_emb, self.protein_atom_emb, self.emb_dim
@@ -556,7 +607,7 @@ class MaskFillModelVN(Module):
             edge_feature=compose_knn_edge_feature,
         )
 
-        # 可选融合：crossdock <- redock
+        # Optional crossdock <- redock fusion.
         h_compose = self._apply_pocket_condition(h_compose, compose_batch_index, pocket_cond, cond_strength)
 
         y_protein_frontier_pred = self.frontier_pred(
@@ -635,6 +686,9 @@ class MaskFillModelVN(Module):
     # Query helpers
     # =========================
     def query_position(self, pos_query, h_compose, compose_pos, idx_ligand, ligand_bond_index, ligand_bond_type):
+        """
+        Query atom and bond predictions for a set of candidate positions.
+        """
         device = pos_query.device
 
         edge_index_query = torch.stack(
@@ -669,6 +723,9 @@ class MaskFillModelVN(Module):
         return y_real_pred, edge_pred
 
     def get_tri_edges(self, edge_index_query, pos_query, idx_ligand, ligand_bond_index, ligand_bond_type):
+        """
+        Build triangle-edge features used by the edge-attention mechanism.
+        """
         device = pos_query.device
         row, col = edge_index_query
         acc_num_edges = 0
