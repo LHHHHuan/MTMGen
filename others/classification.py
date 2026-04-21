@@ -9,11 +9,13 @@ from typing import Dict, List, Optional
 
 
 # =========================
-# 直接修改这里
+# Edit these paths/settings directly
 # =========================
 SRC_ROOT = Path(r"E:\Work\Datasets\CrossDocked2020_v1.3")
 OUT_ROOT = Path(r"E:\Work\data")
-OVERWRITE_ALL = False   # True: 若 data 已存在则整体删除重建；False: 保留已有结果，只补新case
+# True: remove the existing data directory and rebuild everything from scratch
+# False: keep existing results and only add new cases
+OVERWRITE_ALL = False
 
 
 @dataclass
@@ -39,9 +41,12 @@ class PairEntry:
 
 def parse_tt_min_name(file_path: Path) -> Optional[tuple[str, str]]:
     """
-    解析:
+    Parse a file name like:
+
       1m7y_A_rec_1m7y_ppg_lig_tt_min.sdf(.gz)
-    为:
+
+    into:
+
       receptor = 1m7y_A_rec
       ligand   = 1m7y_ppg_lig
     """
@@ -57,7 +62,7 @@ def parse_tt_min_name(file_path: Path) -> Optional[tuple[str, str]]:
     if not stem.endswith("_tt_min"):
         return None
 
-    core = stem[:-7]  # remove _tt_min
+    core = stem[:-7]  # remove "_tt_min"
     parts = core.split("_")
 
     if len(parts) < 6:
@@ -71,15 +76,25 @@ def parse_tt_min_name(file_path: Path) -> Optional[tuple[str, str]]:
 
 
 def ensure_dir(path: Path) -> None:
+    """
+    Create the directory if it does not already exist.
+    """
     path.mkdir(parents=True, exist_ok=True)
 
 
 def copy_file_if_needed(src: Path, dst: Path) -> None:
+    """
+    Copy a file only if the destination does not already exist.
+    """
     if not dst.exists():
         shutil.copy2(src, dst)
 
 
 def copy_or_decompress_sdf(src: Path, dst: Path) -> None:
+    """
+    Copy an SDF file to the destination.
+    If the source is gzipped, decompress it while copying.
+    """
     if dst.exists():
         return
 
@@ -91,6 +106,9 @@ def copy_or_decompress_sdf(src: Path, dst: Path) -> None:
 
 
 def find_case_entries(case_dir: Path) -> List[PairEntry]:
+    """
+    Collect all valid tt_min entries inside one case directory.
+    """
     entries: List[PairEntry] = []
 
     for p in case_dir.iterdir():
@@ -105,7 +123,7 @@ def find_case_entries(case_dir: Path) -> List[PairEntry]:
         receptor_pdb = case_dir / f"{receptor}.pdb"
 
         if not receptor_pdb.exists():
-            print(f"[WARN] 缺少 receptor pdb，跳过: {case_dir.name}/{p.name} -> {receptor_pdb.name}")
+            print(f"[WARN] Missing receptor PDB, skipping: {case_dir.name}/{p.name} -> {receptor_pdb.name}")
             continue
 
         entries.append(
@@ -123,17 +141,19 @@ def find_case_entries(case_dir: Path) -> List[PairEntry]:
 
 def build_case(case_dir: Path, out_root: Path) -> tuple[int, int]:
     """
-    返回:
-      (总tt_min条目数, redock主目录数)
+    Build the output structure for one case directory.
+
+    Returns:
+      (total number of tt_min entries, number of redock main directories)
     """
     entries = find_case_entries(case_dir)
     if not entries:
-        print(f"[INFO] case 无可用 tt_min 文件，跳过: {case_dir.name}")
+        print(f"[INFO] No valid tt_min files found in this case, skipping: {case_dir.name}")
         return 0, 0
 
     redock_entries = [e for e in entries if e.is_redock]
     if not redock_entries:
-        print(f"[WARN] case 中没有 redock 条目，跳过: {case_dir.name}")
+        print(f"[WARN] No redock entries found in this case, skipping: {case_dir.name}")
         return len(entries), 0
 
     case_out = out_root / case_dir.name
@@ -173,14 +193,18 @@ def build_case(case_dir: Path, out_root: Path) -> tuple[int, int]:
         built_count += 1
 
     print(
-        f"[OK] {case_dir.name} | tt_min条目: {len(entries)} | redock主目录: {built_count}"
+        f"[OK] {case_dir.name} | tt_min entries: {len(entries)} | redock main directories: {built_count}"
     )
     return len(entries), built_count
 
 
 def main() -> None:
+    """
+    Process all case directories under SRC_ROOT and build the grouped output
+    structure under OUT_ROOT.
+    """
     if not SRC_ROOT.exists():
-        raise FileNotFoundError(f"SRC_ROOT 不存在: {SRC_ROOT}")
+        raise FileNotFoundError(f"SRC_ROOT does not exist: {SRC_ROOT}")
 
     if OUT_ROOT.exists() and OVERWRITE_ALL:
         shutil.rmtree(OUT_ROOT)
@@ -195,16 +219,16 @@ def main() -> None:
 
     for idx, case_dir in enumerate(case_dirs, start=1):
         total_cases += 1
-        print(f"\n[{idx}/{len(case_dirs)}] 处理 {case_dir.name}")
+        print(f"\n[{idx}/{len(case_dirs)}] Processing {case_dir.name}")
         n_entries, n_redock = build_case(case_dir, OUT_ROOT)
         total_entries += n_entries
         total_redock_dirs += n_redock
 
-    print("\n========== 完成 ==========")
-    print(f"总case数: {total_cases}")
-    print(f"总tt_min条目数: {total_entries}")
-    print(f"总redock主目录数: {total_redock_dirs}")
-    print(f"输出目录: {OUT_ROOT}")
+    print("\n========== Done ==========")
+    print(f"Total number of cases: {total_cases}")
+    print(f"Total number of tt_min entries: {total_entries}")
+    print(f"Total number of redock main directories: {total_redock_dirs}")
+    print(f"Output directory: {OUT_ROOT}")
 
 
 if __name__ == "__main__":
