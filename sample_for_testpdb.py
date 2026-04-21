@@ -30,27 +30,17 @@ from utils.data import ProteinLigandData
 from utils.reconstruct import reconstruct_from_generated_with_edges, MolReconsError
 from models.maskfill import MaskFillModelVN
 
-from sample import *  # noqa
+from sample import *
 
-
-# ========= 你原来“默认 csv(p2m)”的位置：改这里即可 =========
 DEFAULT_CSV = "/mnt/inspurfs/home/lh2411041009/work/test_fixed.csv"
 
 
 def _is_dude_row(row):
-    """只跑 DUD-E：entry_id 非空且非 nan 才算"""
     v = str(row.get("entry_id", "")).strip()
     return (v != "") and (v.lower() != "nan")
 
 
 def pick_pdb_path_from_row(row):
-    """
-    Priority:
-      1) pocket_pdb
-      2) protein_pdb
-      3) complex_pdb
-      4) others
-    """
     for k in ["pocket_pdb", "protein_pdb", "complex_pdb", "pdb_path", "pocket_path", "pocket", "pdb"]:
         if k in row and str(row[k]).strip() != "":
             return str(row[k]).strip()
@@ -58,12 +48,6 @@ def pick_pdb_path_from_row(row):
 
 
 def pick_ref_ligand_path_from_row(row):
-    """
-    Priority:
-      1) ref_ligand (ASB-E 通常有 .mol2)
-      2) actives_sdf_gz (DUD-E 常见)
-      3) actives_mol2_gz
-    """
     for k in ["ref_ligand", "actives_sdf_gz", "actives_mol2_gz"]:
         if k in row and row[k] is not None:
             v = str(row[k]).strip()
@@ -97,11 +81,6 @@ def _strip_gz_to_temp(gz_path, suffix_hint=""):
 
 
 def get_ref_heavy_atoms(lig_path, logger=None):
-    """
-    Read reference ligand and return heavy atom count.
-    Supports: .mol2 / .sdf / .sdf.gz / .mol2.gz
-    If cannot read, return None.
-    """
     if lig_path is None:
         return None
     if not os.path.exists(lig_path):
@@ -149,25 +128,18 @@ def get_ref_heavy_atoms(lig_path, logger=None):
 
 
 def pdb_all_atoms_to_data_and_box(pdb_path, margin=2.0):
-    """
-    修复：RDKit PeriodicTable 报错 Element 'X' not found
-    原因：Biopython 解析出的 atom.element 可能是 'X' 或空（未知元素）
-    处理：尝试从 atom.element/atom.name 猜元素；猜不到或查不到周期表就跳过该原子
-    """
     warnings.simplefilter("ignore", BiopythonWarning)
     ptable = Chem.GetPeriodicTable()
     parser = PDBParser(QUIET=True)
     model = parser.get_structure(None, pdb_path)[0]
 
     def _guess_element_symbol(atom):
-        # 1) 优先用 atom.element
         e = (getattr(atom, "element", "") or "").strip()
         if e:
             e2 = e.capitalize()
             if e2.upper() != "X":
                 return e2
 
-        # 2) 用 atom name 猜
         name = (atom.get_name() or "").strip()
         if not name:
             return None
@@ -215,7 +187,6 @@ def pdb_all_atoms_to_data_and_box(pdb_path, margin=2.0):
         if element_symb.upper() == "H":
             continue
 
-        # 安全查周期表：查不到就跳过（避免 Element 'X' not found）
         try:
             atomic_num = ptable.GetAtomicNumber(element_symb)
         except Exception:
@@ -293,7 +264,6 @@ def infer_num_classes_from_ckpt(ckpt):
 
 
 def run_one_row(row_idx, row, pdb_path, config_path, device, outroot, pocket_margin, default_seed=2024):
-    # ===== DUD-E ONLY =====
     if not _is_dude_row(row):
         print("[SKIP] idx=%d not DUD-E (missing entry_id)" % row_idx)
         return
@@ -323,7 +293,6 @@ def run_one_row(row_idx, row, pdb_path, config_path, device, outroot, pocket_mar
     _safe_copy(config_path, log_dir, logger)
     _safe_copy(pdb_path, log_dir, logger)
 
-    # ---------- dynamic min/max by reference ligand ----------
     len_ratio = float(getattr(config.sample, "len_ratio", 0.15))
 
     ref_path = pick_ref_ligand_path_from_row(row)
@@ -385,7 +354,6 @@ def run_one_row(row_idx, row, pdb_path, config_path, device, outroot, pocket_mar
     model.load_state_dict(ckpt["model"], strict=True)
     model.eval()
 
-    # ===== 只保留 init/all：如果 init 已存在就复用，否则重新 init 并保存 init =====
     init_pt = os.path.join(log_dir, "samples_init.pt")
     if os.path.exists(init_pt):
         logger.info("[RESUME] loading init pool from %s" % init_pt)
@@ -420,7 +388,7 @@ def run_one_row(row_idx, row, pdb_path, config_path, device, outroot, pocket_mar
             return
 
         pool.queue = init_list[: config.sample.beam_size]
-        torch.save(pool, init_pt)  # 只保存 init
+        torch.save(pool, init_pt)
 
     logger.info("Start sampling, finished=%d" % (len(pool.finished)))
 
@@ -456,7 +424,6 @@ def run_one_row(row_idx, row, pdb_path, config_path, device, outroot, pocket_mar
                             smiles = Chem.MolToSmiles(mol)
                             n_heavy = mol.GetNumHeavyAtoms()
 
-                            # 严格丢弃长度不符合范围的（不算failed，也不计数）
                             if n_heavy < min_heavy or n_heavy > max_heavy:
                                 continue
 
@@ -505,13 +472,9 @@ def run_one_row(row_idx, row, pdb_path, config_path, device, outroot, pocket_mar
                 % (len(pool.queue), len(pool.finished), len(pool.failed))
             )
 
-            # ★ 按你要求：不保存任何 samples_数字.pt，也不保存 latest
-            # 中间不落盘
-
     except KeyboardInterrupt:
         logger.info("KeyboardInterrupt: no mid-step save (by design). Re-run will reuse samples_init.pt if exists.")
 
-    # 输出 SDF / SMILES
     sdf_dir = os.path.join(log_dir, "SDF")
     os.makedirs(sdf_dir, exist_ok=True)
 
@@ -522,7 +485,6 @@ def run_one_row(row_idx, row, pdb_path, config_path, device, outroot, pocket_mar
             if hasattr(d, "rdmol"):
                 Chem.MolToMolFile(d.rdmol, os.path.join(sdf_dir, "%d.sdf" % i))
 
-    # 只保存 all
     torch.save(pool, done_flag)
     logger.info("[DONE] row_idx=%d saved to %s" % (row_idx, log_dir))
 
@@ -563,7 +525,6 @@ def main():
         run_one_row(args.only_idx, r, pdb_path, args.config, args.device, args.outroot, args.pocket_margin)
         return
 
-    # batch: 只跑 DUD-E
     for i, r in enumerate(rows):
         if not _is_dude_row(r):
             continue
