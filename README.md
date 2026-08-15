@@ -41,7 +41,7 @@ Starting from the original CrossDocked2020 release, our preprocessing pipeline m
 The processed dataset used in this project will be released separately.
 
 - Processed dataset download link:  
-  `[https://drive.google.com/drive/folders/1KqrAK0wXpHbrlnxjUPrBYkBrHfu3q2Tk?usp=drive_link]`
+  `[https://doi.org/10.5281/zenodo.21944857]`
 
 ### Preprocessing scripts
 
