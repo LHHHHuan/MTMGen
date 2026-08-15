@@ -61,7 +61,7 @@ The scripts used for each preprocessing step will also be provided here.
 The trained model checkpoints will also be released separately.
 
 - Pretrained model download link:  
-  `[https://drive.google.com/drive/folders/1KqrAK0wXpHbrlnxjUPrBYkBrHfu3q2Tk?usp=drive_link]`
+  `[https://doi.org/10.5281/zenodo.21944857]`
 
 
 ## Environment Setup
